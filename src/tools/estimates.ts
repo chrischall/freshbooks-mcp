@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { McpToolError, minifiedResult } from "@chrischall/mcp-utils";
+import { McpToolError, asRecord, minifiedResult } from "@chrischall/mcp-utils";
 import type { FreshbooksClient } from "../client.js";
 import { WrongIdentifierError } from "../client.js";
 import { ACCOUNTING_RESOURCES } from "../resources.js";
@@ -342,7 +342,7 @@ export function registerEstimateTools(
       await assertAccountIdShape(client);
       const before = await readEstimateForWrite(client, id);
       if (email_recipients !== undefined && allow_non_client_recipients !== true) {
-        await assertClientRecipients(client, asRecord(before).customerid, email_recipients, `estimate ${id}`);
+        await assertClientRecipients(client, (asRecord(before) ?? {}).customerid, email_recipients, `estimate ${id}`);
       }
       const written = await mutate(client, id, payload, "email");
       return minifiedResult({
@@ -495,8 +495,8 @@ async function verify(
     // report a write that succeeded as a write that failed.
     refetched = false;
   }
-  const b = asRecord(before);
-  const a = asRecord(after);
+  const b = asRecord(before) ?? {};
+  const a = asRecord(after) ?? {};
   // `action_*` keys are instructions, not fields — they never appear on the record, so
   // watching them would report every write as unapplied.
   const watched = [...new Set([...STATE_KEYS, ...watch])].filter(
@@ -520,7 +520,7 @@ async function verify(
 }
 
 function stateOf(estimate: unknown): Record<string, unknown> {
-  const e = asRecord(estimate);
+  const e = asRecord(estimate) ?? {};
   return Object.fromEntries(
     STATE_KEYS.filter((k) => k in e).map((k) => [k, e[k]]),
   );
@@ -528,18 +528,12 @@ function stateOf(estimate: unknown): Record<string, unknown> {
 
 /** Accepted is expressed three ways at once, and an invoiced estimate passed through it. */
 function isAccepted(estimate: unknown): boolean {
-  const e = asRecord(estimate);
+  const e = asRecord(estimate) ?? {};
   if (e.accepted === true || e.invoiced === true) return true;
   if (typeof e.status === "number" && e.status >= STATUS_ACCEPTED) return true;
   return [e.display_status, e.ui_status].some(
     (v) => v === "accepted" || v === "invoiced",
   );
-}
-
-function asRecord(v: unknown): Record<string, unknown> {
-  return v !== null && typeof v === "object"
-    ? (v as Record<string, unknown>)
-    : {};
 }
 
 function stripUndefined(obj: Record<string, unknown>): Record<string, unknown> {

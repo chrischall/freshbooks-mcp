@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { minifiedResult, untrustedEnvelope } from "@chrischall/mcp-utils";
+import { isBriefView, minifiedResult } from "@chrischall/mcp-utils";
 import type { FreshbooksClient } from "../client.js";
 import { CONFIRM_DESCRIPTION, confirmTokenParam, confirmWrite } from "./_confirm.js";
 import { lineSchema } from "./_lines.js";
 import { assertNonEmptyUpdate } from "./_payload.js";
 import { assertClientRecipients, schemaAllowNonClientRecipients } from "./_recipients.js";
 import { moneyMeta } from "./_hints.js";
-import { invoiceBriefLines, UNTRUSTED_BRIEF_NOTE } from "./_brief.js";
+import { invoiceBriefResult } from "./_brief.js";
 
 import { ACCOUNTING_RESOURCES } from "../resources.js";
 
@@ -87,9 +87,7 @@ export function registerInvoicingTools(
         perPage: per_page,
         filters: search,
       });
-      if (view === "brief") {
-        return minifiedResult(untrustedEnvelope(invoiceBriefLines(list), { note: UNTRUSTED_BRIEF_NOTE }));
-      }
+      if (isBriefView(view)) return invoiceBriefResult(list);
       return minifiedResult(list);
     },
   );
