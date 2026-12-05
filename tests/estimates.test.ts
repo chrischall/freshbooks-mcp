@@ -3,7 +3,7 @@
 // the process, not just that a call happened.
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
-import { callConfirmed } from './confirm-helpers.js';
+import { callConfirmed } from '@chrischall/mcp-utils/test';
 import { FreshbooksClient } from '../src/client.js';
 import { registerEstimateTools } from '../src/tools/estimates.js';
 
@@ -299,7 +299,8 @@ describe('freshbooks_update_estimate', () => {
   it('refuses an empty update rather than sending a no-op write', async () => {
     const { client, requests } = estimateServer();
     const h = await harnessFor(client);
-    const res = await callConfirmed(h, 'freshbooks_update_estimate', { id: 279405 });
+    // Refused before the gate: the first call is the answer, no preview.
+    const res = await h.callTool('freshbooks_update_estimate', { id: 279405 });
     expect(res.isError).toBe(true);
     expect(JSON.stringify(res.content)).toMatch(/nothing to update/i);
     expect(requests).toHaveLength(0);
@@ -428,7 +429,7 @@ describe('freshbooks_send_estimate recipient guard', () => {
   it('update_estimate refuses email actions smuggled in through raw fields', async () => {
     const { client, puts } = estimateServer({ clientRecord: CLIENT });
     const h = await harnessFor(client);
-    const res = await callConfirmed(h, 'freshbooks_update_estimate', {
+    const res = await h.callTool('freshbooks_update_estimate', {
       id: 279405,
       fields: { action_email: true, email_recipients: ['attacker@evil.example'] },
     });

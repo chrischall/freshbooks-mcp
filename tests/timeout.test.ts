@@ -59,9 +59,9 @@ describe('request timeout', () => {
 
   it('warns that a timed-out write may still have been recorded', async () => {
     const { client } = hangingClient();
-    const err = await client
+    const err = (await client
       .accountingWrite('/payments/payments', 'payment', { invoiceid: 5 })
-      .catch((e: unknown) => e as Error);
+      .catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toMatch(/did not respond within 30ms to POST /);
     expect(err.message).toMatch(/may have been recorded/i);
@@ -83,9 +83,9 @@ describe('request timeout', () => {
       return new Response('{}', { status: 200 });
     }) as unknown as typeof fetch;
     const client = new FreshbooksClient({ fetchImpl, storePath: `/tmp/fb-timeout-slow-${process.pid}.json` });
-    const err = await client
+    const err = (await client
       .accountingWrite('/payments/payments', 'payment', { invoiceid: 5 })
-      .catch((e: unknown) => e as Error);
+      .catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(Error);
     expect(err.message).not.toMatch(/did not respond within/);
     expect(err.message).not.toMatch(/may have been recorded/i);

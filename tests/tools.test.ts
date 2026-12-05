@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createTestHarness, parseToolResult } from '@chrischall/mcp-utils/test';
-import { callConfirmed } from './confirm-helpers.js';
+import { callConfirmed } from '@chrischall/mcp-utils/test';
 import { FreshbooksClient } from '../src/client.js';
 import { registerAccountTools } from '../src/tools/account.js';
 import { registerAuthTools } from '../src/tools/auth.js';
@@ -351,7 +351,7 @@ describe('update_invoice empty payload', () => {
   it('refuses an empty fields object and sends nothing', async () => {
     const { requests, client } = trackedClient();
     const h = await createTestHarness((s) => registerInvoicingTools(s, client));
-    const res = await callConfirmed(h, 'freshbooks_update_invoice', { id: 5, fields: {} });
+    const res = await h.callTool('freshbooks_update_invoice', { id: 5, fields: {} });
     expect(res.isError).toBe(true);
     expect(JSON.stringify(res.content)).toMatch(/nothing to update/i);
     expect(requests).toHaveLength(0);

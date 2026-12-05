@@ -1,5 +1,8 @@
 import {
   McpToolError,
+  asNumber as readNumber,
+  asString as readString,
+  assertNotEdgeBlocked,
   buildQueryString,
   readEnvVar,
   readIntEnv,
@@ -13,7 +16,6 @@ import {
   ownerSetHint,
   readOAuthConfig,
   recoveryHint,
-  throwIfEdgeBlocked,
   type OAuthConfig,
 } from './auth.js';
 
@@ -284,7 +286,9 @@ export class FreshbooksClient {
       try {
         parsed = JSON.parse(raw);
       } catch {
-        throwIfEdgeBlocked(res, raw, method, path);
+        // A CDN/WAF refusal page rather than FreshBooks' own answer (chrischall/mcp-host#1015),
+        // so the healthcheck reports `edge_blocked` instead of an unexplained failure.
+        assertNotEdgeBlocked({ status: res.status, headers: res.headers, body: raw }, { service: 'FreshBooks', method, path });
         throw new McpToolError(
           `FreshBooks returned a non-JSON response for ${method} ${path} (HTTP ${res.status}).`,
           { hint: 'This usually indicates an outage or an unexpected redirect.' },
@@ -758,12 +762,10 @@ function withVisibilityNote(r: ListResult): ListResult {
   return r;
 }
 
-function asString(v: unknown): string | null {
-  return typeof v === 'string' && v !== '' ? v : null;
-}
-function asNumber(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
-}
+// The shared readers, adapted to this module's `null` for "absent" (the shapes
+// below serialize it, where `undefined` would drop the key).
+const asString = (v: unknown): string | null => readString(v) ?? null;
+const asNumber = (v: unknown): number | null => readNumber(v) ?? null;
 
 /** Pull a message out of whichever of the four documented error shapes arrived. */
 export function extractErrorMessage(body: unknown): string | null {
