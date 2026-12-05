@@ -663,7 +663,9 @@ describe('identity with several business memberships', () => {
     it('names FRESHBOOKS_ACCOUNT_ID as the way to confirm the pairing', async () => {
       process.env.FRESHBOOKS_BUSINESS_ID = '222';
       const c = nullClient();
-      const err = await c.accountingWrite('invoices/invoices', 'invoice', { a: 1 }).catch((e) => e);
+      const err = (await c.accountingWrite('invoices/invoices', 'invoice', { a: 1 }).catch((e: unknown) => e)) as {
+        hint?: string;
+      };
       expect(err.hint).toMatch(/FRESHBOOKS_ACCOUNT_ID/);
     });
 

@@ -1,0 +1,5 @@
+{
+  "extends": "@chrischall/mcp-utils/tsconfig/test.json",
+  // Tests use Promise.withResolvers (ES2024); Node 22, the runtime floor, has it.
+  "compilerOptions": { "lib": ["ES2024"] }
+}
