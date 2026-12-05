@@ -1,34 +1,20 @@
-import { describe, it, expect } from 'vitest';
-import { registeredTools } from './registered-tools.js';
+import { beforeAll, describe, it, expect } from 'vitest';
+import { join } from 'node:path';
+import { annotationProblems, listBundleTools, type ListedTool } from '@chrischall/mcp-utils/test';
 
 // Hosts read these hints to tell additive creates from irreversible or
 // externally visible actions; the spec's defaults (destructive, open-world)
 // would mark every create as dangerous. (chrischall/fleet-audit#463)
+// Read off the built bundle's tools/list — what a host sees, healthcheck included.
 describe('tool annotations', () => {
-  const tools = registeredTools();
+  let tools: Map<string, ListedTool>;
+  beforeAll(async () => {
+    const listed = await listBundleTools({ root: join(import.meta.dirname, '..') });
+    tools = new Map(listed.map((t) => [t.name, t]));
+  }, 60_000);
 
-  it('annotates every registered tool with an explicit readOnlyHint', () => {
-    const missing = [...tools].filter(([, c]) => typeof c.annotations?.readOnlyHint !== 'boolean').map(([n]) => n);
-    expect(missing).toEqual([]);
-  });
-
-  it('gives every write tool an explicit destructiveHint', () => {
-    const missing = [...tools]
-      .filter(([, c]) => c.annotations?.readOnlyHint === false && typeof c.annotations.destructiveHint !== 'boolean')
-      .map(([n]) => n);
-    expect(missing).toEqual([]);
-  });
-
-  it('never marks a read-only tool destructive', () => {
-    const wrong = [...tools]
-      .filter(([, c]) => c.annotations?.readOnlyHint === true && c.annotations.destructiveHint === true)
-      .map(([n]) => n);
-    expect(wrong).toEqual([]);
-  });
-
-  it('gives every tool an explicit openWorldHint', () => {
-    const missing = [...tools].filter(([, c]) => typeof c.annotations?.openWorldHint !== 'boolean').map(([n]) => n);
-    expect(missing).toEqual([]);
+  it('meets the fleet annotation rules', () => {
+    expect(annotationProblems([...tools.values()])).toEqual([]);
   });
 
   // The inverse test: a write is additive only if a later call in this tool set

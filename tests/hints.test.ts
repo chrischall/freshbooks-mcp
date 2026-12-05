@@ -1,9 +1,16 @@
 // Context-group hints (`_meta.mint`, the mcp-host context-groups contract):
 // read off `tools/list`, which is what a host sees, for every tool this server
-// serves. Only the mcp-utils healthcheck goes unhinted — it takes no `_meta`
-// and joins no group.
+// serves. The contract rules come from the mcp-utils /test kit; the intent
+// table below is this server's decision. Only the mcp-utils healthcheck goes
+// unhinted — it takes no `_meta` and joins no group.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createTestHarness } from '@chrischall/mcp-utils/test';
+import {
+  createTestHarness,
+  expectMintHintContract,
+  listRegisteredTools,
+  mintHintReport,
+  type ListedTool,
+} from '@chrischall/mcp-utils/test';
 import { FreshbooksClient } from '../src/client.js';
 import { registerAccountTools } from '../src/tools/account.js';
 import { registerAuthTools } from '../src/tools/auth.js';
@@ -15,28 +22,6 @@ import { registerProjectTools } from '../src/tools/projects.js';
 import { registerRecordTools } from '../src/tools/records.js';
 import { invoiceBriefLine } from '../src/tools/_brief.js';
 import { UNTRUSTED_CONTENT_RULE } from '@chrischall/mcp-utils';
-
-type Mint = {
-  domain?: string;
-  intent?: string;
-  canonical?: boolean;
-  subject?: string;
-  when?: { start: string; end: string };
-  aliases?: string[];
-};
-type Listed = {
-  name: string;
-  annotations?: { readOnlyHint?: boolean };
-  inputSchema: { properties?: Record<string, { enum?: unknown[] }> };
-  _meta?: { mint?: Mint };
-};
-
-const DOMAINS = ['school', 'home', 'work', 'family', 'health', 'money', 'travel', 'food'];
-const INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup', 'turn-on-off', 'send', 'change', 'other'];
-const READ_INTENTS = ['whats-new', 'whats-due', 'whats-on', 'lookup', 'other'];
-const WRITE_INTENTS = ['turn-on-off', 'send', 'change', 'other'];
-const CANONICAL_INTENTS = ['whats-new', 'whats-due', 'whats-on'];
-const KEYS = ['domain', 'intent', 'canonical', 'subject', 'when', 'aliases'];
 
 /** The intent every tool declares — this table is the assertion, so a new tool cannot skip the decision. */
 const EXPECTED_INTENT: Record<string, string> = {
@@ -149,11 +134,25 @@ async function harness() {
   return { h, urls };
 }
 
-async function served(): Promise<Listed[]> {
-  const { h } = await harness();
-  const { tools } = await h.client.listTools();
-  await h.close();
-  return tools as unknown as Listed[];
+async function served(): Promise<ListedTool[]> {
+  const { client } = stubClient();
+  return listRegisteredTools([
+    (s) => registerAuthTools(s),
+    (s) => registerAccountTools(s, client),
+    (s) => registerHealthcheckTools(s, client),
+    (s) => registerInvoicingTools(s, client),
+    (s) => registerEstimateTools(s, client),
+    (s) => registerExpenseTools(s, client),
+    (s) => registerProjectTools(s, client),
+    (s) => registerRecordTools(s, client),
+  ]);
+}
+
+/** EXPECTED_INTENT regrouped the way mintHintReport reports it. */
+function expectedByIntent(): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [name, intent] of Object.entries(EXPECTED_INTENT)) (out[intent] ??= []).push(name);
+  return out;
 }
 
 beforeEach(() => {
@@ -164,9 +163,15 @@ beforeEach(() => {
 });
 
 describe('_meta.mint on tools/list', () => {
-  it('names every served tool, so a new tool cannot skip the decision', async () => {
-    const names = (await served()).map((t) => t.name).filter((n) => n !== 'freshbooks_healthcheck');
-    expect(names.sort()).toEqual(Object.keys(EXPECTED_INTENT).sort());
+  it('meets the host contract: money domain, a hint on every tool but the healthcheck', async () => {
+    expectMintHintContract(await served(), { prefix: 'freshbooks', domain: 'money' });
+  });
+
+  it('declares the intent table for every served tool, so a new tool cannot skip the decision', async () => {
+    const { byIntent } = mintHintReport(await served(), { prefix: 'freshbooks' });
+    const sorted = (r: Record<string, string[]>) =>
+      Object.fromEntries(Object.keys(r).sort().map((k) => [k, [...r[k]].sort()]));
+    expect(sorted(byIntent)).toEqual(sorted(expectedByIntent()));
   });
 
   it('leaves only the mcp-utils healthcheck unhinted', async () => {
@@ -174,52 +179,8 @@ describe('_meta.mint on tools/list', () => {
     expect(unhinted).toEqual(['freshbooks_healthcheck']);
   });
 
-  it('every other tool is in the money domain with the intent that fits', async () => {
-    for (const t of await served()) {
-      if (t.name === 'freshbooks_healthcheck') continue;
-      const m = t._meta!.mint!;
-      expect(m.domain, t.name).toBe('money');
-      expect(m.intent, t.name).toBe(EXPECTED_INTENT[t.name]);
-    }
-  });
-
-  it('every hint is shaped per the host contract', async () => {
-    for (const t of await served()) {
-      const m = t._meta?.mint;
-      if (!m) continue;
-      const props = t.inputSchema.properties ?? {};
-      expect(Object.keys(m).filter((k) => !KEYS.includes(k)), t.name).toEqual([]);
-      expect(DOMAINS, t.name).toContain(m.domain);
-      expect(INTENTS, t.name).toContain(m.intent);
-      if (t.annotations?.readOnlyHint === true) expect(READ_INTENTS, t.name).toContain(m.intent);
-      else expect(WRITE_INTENTS, t.name).toContain(m.intent);
-      if ('canonical' in m) {
-        expect(m.canonical, t.name).toBe(true);
-        expect(t.annotations?.readOnlyHint, t.name).toBe(true);
-        expect(CANONICAL_INTENTS, t.name).toContain(m.intent);
-      }
-      if (m.subject !== undefined) expect(props, t.name).toHaveProperty(m.subject);
-      if (m.when !== undefined) {
-        expect(Object.keys(m.when).sort(), t.name).toEqual(['end', 'start']);
-        expect(props, t.name).toHaveProperty(m.when.start);
-        expect(props, t.name).toHaveProperty(m.when.end);
-      }
-      if (m.aliases !== undefined) {
-        expect(m.aliases.length, t.name).toBeGreaterThan(0);
-        expect(m.aliases.length, t.name).toBeLessThanOrEqual(8);
-        for (const a of m.aliases) {
-          expect(a.length, t.name).toBeLessThanOrEqual(40);
-          expect(a, t.name).toBe(a.toLowerCase());
-        }
-      }
-    }
-  });
-
-  it('marks at most one canonical read per intent: the invoice list for whats-due', async () => {
-    const canonical = (await served()).filter((t) => t._meta?.mint?.canonical === true);
-    const intents = canonical.map((t) => t._meta!.mint!.intent);
-    expect(new Set(intents).size).toBe(intents.length);
-    expect(canonical.map((t) => [t.name, t._meta!.mint!.intent])).toEqual([['freshbooks_list_invoices', 'whats-due']]);
+  it('marks one canonical read: the invoice list for whats-due', async () => {
+    expect(mintHintReport(await served(), { prefix: 'freshbooks' }).canonical).toEqual(['freshbooks_list_invoices']);
   });
 
   it('the canonical invoice read names no subject (FreshBooks has no listable subjects) and carries spoken words', async () => {
@@ -233,8 +194,10 @@ describe('_meta.mint on tools/list', () => {
   });
 
   it('every canonical read accepts view: brief', async () => {
-    for (const t of (await served()).filter((x) => x._meta?.mint?.canonical === true)) {
-      expect(t.inputSchema.properties?.view?.enum, t.name).toEqual(['full', 'brief']);
+    const { canonical } = mintHintReport(await served(), { prefix: 'freshbooks' });
+    for (const t of (await served()).filter((x) => canonical.includes(x.name))) {
+      const view = t.inputSchema?.properties?.view as { enum?: unknown[] } | undefined;
+      expect(view?.enum, t.name).toEqual(['full', 'brief']);
     }
   });
 });
