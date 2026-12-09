@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.3.2](https://github.com/chrischall/freshbooks-mcp/compare/v1.3.1...v1.3.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#152](https://github.com/chrischall/freshbooks-mcp/issues/152)) ([97b9540](https://github.com/chrischall/freshbooks-mcp/commit/97b9540bf131e12fa65f6199d6580ccfc9f70d13))
+* **deps:** bump @chrischall/mcp-utils from 3.13.0 to 3.13.2 in the production-dependencies group ([#153](https://github.com/chrischall/freshbooks-mcp/issues/153)) ([bdc8ce1](https://github.com/chrischall/freshbooks-mcp/commit/bdc8ce145507a87be71d99398e21072e1534a601))
+* **deps:** bump @chrischall/mcp-utils from 3.4.0 to 3.7.2 in the production-dependencies group ([#143](https://github.com/chrischall/freshbooks-mcp/issues/143)) ([be1147c](https://github.com/chrischall/freshbooks-mcp/commit/be1147c02f76126630923480ce86c712d1accc76))
+* **deps:** bump @chrischall/mcp-utils from 3.7.2 to 3.9.0 in the production-dependencies group ([#145](https://github.com/chrischall/freshbooks-mcp/issues/145)) ([431c1e4](https://github.com/chrischall/freshbooks-mcp/commit/431c1e4a7faa265ba7425e33776d3ca8a78a5164))
+* **deps:** bump cross-spawn from 7.0.6 to 7.1.2 in the security group across 1 directory ([#150](https://github.com/chrischall/freshbooks-mcp/issues/150)) ([f94c242](https://github.com/chrischall/freshbooks-mcp/commit/f94c242583fa6f852ac800619534a242d9ea806e))
+
 ## [1.3.1](https://github.com/chrischall/freshbooks-mcp/compare/v1.3.0...v1.3.1) (2026-11-04)
 
 
