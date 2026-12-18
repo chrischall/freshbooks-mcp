@@ -118,8 +118,15 @@ The brief view of `freshbooks_list_invoices` answers one line per invoice,
 as a whole. Client names are third-party text, so the lines arrive as `data` in the fleet's
 untrusted-data envelope, with `-- ` note lines for an empty page (`-- none`) or a partial one
 (`-- N of M shown`, `-- more`). It names no subject — the account is fixed by the credential and
-clients are counterparties, not the person's subjects — and no date range, since the list filters
-on raw FreshBooks params. A compound ask looks like "what's due this week — and are any invoices
+clients are counterparties, not the person's subjects.
+
+`start` and `end` (optional, inclusive `YYYY-MM-DD`) keep the invoices due in that range, paid or
+not. The tool reads the list itself, up to 10 pages from `page`, and filters on the due date the
+line prints. Notes count what the range leaves out: `-- N unpaid due before <start>, not shown`
+(these may be overdue; omit `start` to see them), `-- N unpaid with no due date, not shown`, and
+`-- read N of M invoices` when the list was not read to the end.
+
+A compound ask looks like "what's due this week — and are any invoices
 overdue?", where the money group adds the invoice lines to the other groups' answers. FreshBooks
 needs no browser, so it never answers "needs your browser open"; a spent refresh token surfaces as
 a source that could not answer until the authorize flow is re-run.

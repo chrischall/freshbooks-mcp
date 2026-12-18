@@ -1,13 +1,14 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
-import { isBriefView, minifiedResult } from "@chrischall/mcp-utils";
-import type { FreshbooksClient } from "../client.js";
+import { briefWindowParams, isBriefView, minifiedResult } from "@chrischall/mcp-utils";
+import type { FreshbooksClient, ListOptions } from "../client.js";
 import { CONFIRM_DESCRIPTION, confirmTokenParam, confirmWrite } from "./_confirm.js";
 import { lineSchema } from "./_lines.js";
 import { assertNonEmptyUpdate } from "./_payload.js";
 import { assertClientRecipients, schemaAllowNonClientRecipients } from "./_recipients.js";
 import { moneyMeta } from "./_hints.js";
 import { invoiceBriefResult } from "./_brief.js";
+import { dueInvoicesResult, listInvoicesDue } from "./_due.js";
 
 import { ACCOUNTING_RESOURCES } from "../resources.js";
 
@@ -41,7 +42,15 @@ const pageArgs = z.object({
     ),
 });
 
+const { start, end } = briefWindowParams();
+
 const invoiceListArgs = pageArgs.extend({
+  start: start.describe(
+    "First due date of the range, YYYY-MM-DD, inclusive, in your time zone. Omit for no lower bound.",
+  ),
+  end: end.describe(
+    "Last due date of the range, YYYY-MM-DD, inclusive, in your time zone. Omit for no upper bound.",
+  ),
   view: z
     .enum(["full", "brief"])
     .optional()
@@ -49,7 +58,8 @@ const invoiceListArgs = pageArgs.extend({
       '"full" (default) returns FreshBooks\' invoices plus page/pages/total; "brief" returns one line ' +
         "per invoice: Invoice <number>, <client>, <amount> — <due date or \"no date\"> — <status>, " +
         'inside the untrusted-data envelope as data (client names are third-party text), with "-- " note ' +
-        'lines for an empty page ("-- none") or a partial one ("-- N of M shown", "-- more").',
+        'lines for an empty page ("-- none") or a partial one ("-- N of M shown", "-- more"), and for ' +
+        "unpaid invoices a start/end range leaves out.",
     ),
 });
 
@@ -73,20 +83,27 @@ export function registerInvoicingTools(
       description:
         "List invoices for the authenticated FreshBooks account — what clients owe, with each " +
         "invoice's due date and status. Supports pagination and raw FreshBooks filter params. " +
-        'Returns items plus page/pages/total; view "brief" returns one line per invoice instead.',
+        'Returns items plus page/pages/total; view "brief" returns one line per invoice instead. ' +
+        "start/end keep the invoices due in that range, paid or not, reading up to 10 pages from " +
+        "`page` (next_page says where to continue) and counting what the range leaves out: unpaid " +
+        "invoices due before start, which may be overdue, and unpaid ones with no due date. For " +
+        "everything overdue, omit start.",
       annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: moneyMeta("whats-due", {
         canonical: true,
+        when: { start: "start", end: "end" },
         aliases: ["invoices", "unpaid", "overdue", "outstanding", "owed", "billing"],
       }),
       inputSchema: invoiceListArgs,
     },
-    async ({ page, per_page, search, view }) => {
-      const list = await client.accountingList(RESOURCES.invoices.path, RESOURCES.invoices.list, {
-        page,
-        perPage: per_page,
-        filters: search,
-      });
+    async ({ page, per_page, search, view, start, end }) => {
+      const read = (opts: ListOptions) =>
+        client.accountingList(RESOURCES.invoices.path, RESOURCES.invoices.list, opts);
+      const opts = { page, perPage: per_page, filters: search };
+      if (start !== undefined || end !== undefined) {
+        return dueInvoicesResult(await listInvoicesDue(read, { start, end }, opts), isBriefView(view));
+      }
+      const list = await read(opts);
       if (isBriefView(view)) return invoiceBriefResult(list);
       return minifiedResult(list);
     },

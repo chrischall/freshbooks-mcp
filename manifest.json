@@ -63,7 +63,7 @@
     },
     {
       "name": "freshbooks_list_invoices",
-      "description": "List invoices"
+      "description": "List invoices, optionally those due in a date range"
     },
     {
       "name": "freshbooks_get_invoice",
