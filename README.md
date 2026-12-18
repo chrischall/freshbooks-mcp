@@ -110,7 +110,7 @@ Restart every local server using the store after reauthorization.
 | `freshbooks_auth_url` | Get the consent URL to authorize this connection |
 | `freshbooks_auth_exchange` | Complete authorization; save tokens privately in local sessions or return the refresh token to the hosted auth flow |
 | `freshbooks_healthcheck` | Verify the OAuth credential and FreshBooks reachability; distinguishes "no credential" from "rejected" from "FreshBooks is down" |
-| `freshbooks_list_invoices` / `freshbooks_get_invoice` | Browse and fetch invoices |
+| `freshbooks_list_invoices` / `freshbooks_get_invoice` | Browse and fetch invoices; the list takes an optional `start` / `end` due-date range |
 | `freshbooks_list_clients` / `freshbooks_get_client` | Browse and fetch clients |
 | `freshbooks_list_estimates` / `freshbooks_get_estimate` | Browse and fetch estimates |
 | `freshbooks_list_payments` / `freshbooks_get_payment` | Browse and fetch payments |
