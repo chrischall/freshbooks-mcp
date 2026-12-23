@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/chrischall/freshbooks-mcp/compare/v1.4.0...v1.4.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#158](https://github.com/chrischall/freshbooks-mcp/issues/158)) ([ea05e6b](https://github.com/chrischall/freshbooks-mcp/commit/ea05e6ba0912e896badc6f1ebb7098a325445244))
+* **deps:** bump @modelcontextprotocol/server from 2.5.0 to 2.6.0 in the production-dependencies group ([#161](https://github.com/chrischall/freshbooks-mcp/issues/161)) ([8b2e2b0](https://github.com/chrischall/freshbooks-mcp/commit/8b2e2b0d624b93ae557bb817d50632a1d1e86078))
+
 ## [1.4.0](https://github.com/chrischall/freshbooks-mcp/compare/v1.3.1...v1.4.0) (2026-12-18)
 
 
